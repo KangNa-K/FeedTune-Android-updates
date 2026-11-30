@@ -1,23 +1,17 @@
-# FeedTune Android
+# FeedTune Android 更新兼容入口
 
-FeedTune 的 Android 安装包与应用内更新清单。
+源码、正式安装包、更新说明和更新清单已统一迁至 **[KangNa-K/FeedTune-Android](https://github.com/KangNa-K/FeedTune-Android)**。
 
-支持 RSS/Atom、B 站公开频道和小宇宙公开链接订阅，提供播客、音乐、有声书资料库，以及收藏、播放进度、下载和浅色/深色主题。
+- [下载最新正式版](https://github.com/KangNa-K/FeedTune-Android/releases/latest)
+- [查看源码和项目说明](https://github.com/KangNa-K/FeedTune-Android)
+- [主仓库更新清单](https://raw.githubusercontent.com/KangNa-K/FeedTune-Android/main/update/version.json)
 
-## 下载
+本仓库仅用于兼容已安装的旧版 FeedTune，不再单独发布新版本。既有 Release 和下载地址保持可用，`update/version.json` 自动同步主仓库，使旧版本仍能获得后续更新。
 
-请从 [最新版本](https://github.com/KangNa-K/FeedTune-Android-updates/releases/latest) 下载已签名的 APK。支持 Android 8.0 及以上，安装包包含 arm64-v8a、armeabi-v7a、x86_64 架构。
+兼容同步由 GitHub Actions 每小时检查一次，也可在主仓库完成发布后手动运行：
 
-后续可在应用内的“设置 → 关于”检查更新。
+```sh
+gh workflow run sync-update-manifest.yml --repo KangNa-K/FeedTune-Android-updates
+```
 
-首个公开版本使用 FeedTune 专用正式签名；前期 Debug 安装包采用不同签名，不能直接覆盖安装。保留本地资料后再处理版本迁移。
-
-## 更新源
-
-应用内预置的更新清单：
-
-[update/version.json](https://raw.githubusercontent.com/KangNa-K/FeedTune-Android-updates/main/update/version.json)
-
-更新安装包会核验大小、SHA256、包名、版本与签名，再由 Android 系统确认安装。
-
-此仓库用于分发签名安装包和更新信息。
+请勿删除、改名或归档本仓库，否则已安装旧版本的固定更新地址将失效，或无法继续同步。新问题和贡献请提交到主仓库。

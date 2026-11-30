@@ -1,0 +1,75 @@
+name: Sync update compatibility manifest
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-update-compatibility-manifest
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Mirror the canonical manifest for existing installations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LEGACY_REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import base64
+          import json
+          import os
+          import urllib.request
+
+          canonical = 'https://raw.githubusercontent.com/KangNa-K/FeedTune-Android/main/update/version.json'
+          repository = os.environ['LEGACY_REPOSITORY']
+          assert repository == 'KangNa-K/FeedTune-Android-updates'
+          endpoint = f'https://api.github.com/repos/{repository}/contents/update/version.json'
+
+          def request(url, payload=None, authenticated=False):
+              headers = {'Accept': 'application/vnd.github+json', 'User-Agent': 'FeedTune-update-compatibility'}
+              if authenticated:
+                  headers['Authorization'] = 'Bearer ' + os.environ['GH_TOKEN']
+              if payload is not None:
+                  headers['Content-Type'] = 'application/json'
+              req = urllib.request.Request(url, data=json.dumps(payload).encode() if payload is not None else None,
+                                           headers=headers, method='PUT' if payload is not None else 'GET')
+              with urllib.request.urlopen(req, timeout=45) as response:
+                  return json.load(response)
+
+          manifest = request(canonical)
+          assert type(manifest['versionCode']) is int and manifest['versionCode'] > 0
+          assert isinstance(manifest['versionName'], str) and manifest['versionName']
+          assert type(manifest['size']) is int and 0 < manifest['size'] <= 250 * 1024 * 1024
+          assert isinstance(manifest['notes'], str)
+          assert len(manifest['sha256']) == 64 and all(c in '0123456789abcdef' for c in manifest['sha256'])
+          prefix = 'https://api.github.com/repos/KangNa-K/FeedTune-Android/releases/assets/'
+          assert manifest['apkUrl'].startswith(prefix) and manifest['apkUrl'][len(prefix):].isdigit()
+          asset_id = manifest['apkUrl'][len(prefix):]
+          asset = request(f'https://api.github.com/repos/KangNa-K/FeedTune-Android/releases/assets/{asset_id}')
+          assert asset['state'] == 'uploaded' and asset['size'] == manifest['size']
+          assert asset['digest'] == 'sha256:' + manifest['sha256']
+          current = request(endpoint + '?ref=main', authenticated=True)
+          previous = json.loads(base64.b64decode(current['content']))
+          assert manifest['versionCode'] >= previous['versionCode'], 'Refusing to roll back the update channel'
+          if manifest['versionCode'] == previous['versionCode']:
+              for key in ('versionName', 'sha256', 'size', 'minSdk'):
+                  assert manifest.get(key, 26 if key == 'minSdk' else None) == previous.get(key, 26 if key == 'minSdk' else None), key
+          if manifest == previous:
+              print('Compatibility manifest is already current:', manifest['versionName'])
+          else:
+              content = (json.dumps(manifest, ensure_ascii=False, indent=2) + '\n').encode()
+              result = request(endpoint, {
+                  'message': 'Sync FeedTune ' + manifest['versionName'] + ' from the main repository',
+                  'content': base64.b64encode(content).decode(), 'sha': current['sha'], 'branch': 'main',
+              }, authenticated=True)
+              print('Compatibility manifest synced:', result['commit']['sha'])
+          PY
