@@ -54,7 +54,7 @@ jobs:
           prefix = 'https://api.github.com/repos/KangNa-K/FeedTune-Android/releases/assets/'
           assert manifest['apkUrl'].startswith(prefix) and manifest['apkUrl'][len(prefix):].isdigit()
           asset_id = manifest['apkUrl'][len(prefix):]
-          asset = request(f'https://api.github.com/repos/KangNa-K/FeedTune-Android/releases/assets/{asset_id}')
+          asset = request(f'https://api.github.com/repos/KangNa-K/FeedTune-Android/releases/assets/{asset_id}', authenticated=True)
           assert asset['state'] == 'uploaded' and asset['size'] == manifest['size']
           assert asset['digest'] == 'sha256:' + manifest['sha256']
           current = request(endpoint + '?ref=main', authenticated=True)
