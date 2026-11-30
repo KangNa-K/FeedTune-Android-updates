@@ -27,6 +27,7 @@ jobs:
           import base64
           import json
           import os
+          import time
           import urllib.request
 
           canonical = 'https://raw.githubusercontent.com/KangNa-K/FeedTune-Android/main/update/version.json'
@@ -35,7 +36,8 @@ jobs:
           endpoint = f'https://api.github.com/repos/{repository}/contents/update/version.json'
 
           def request(url, payload=None, authenticated=False):
-              headers = {'Accept': 'application/vnd.github+json', 'User-Agent': 'FeedTune-update-compatibility'}
+              headers = {'Accept': 'application/vnd.github+json', 'User-Agent': 'FeedTune-update-compatibility',
+                         'Cache-Control': 'no-cache'}
               if authenticated:
                   headers['Authorization'] = 'Bearer ' + os.environ['GH_TOKEN']
               if payload is not None:
@@ -72,4 +74,12 @@ jobs:
                   'content': base64.b64encode(content).decode(), 'sha': current['sha'], 'branch': 'main',
               }, authenticated=True)
               print('Compatibility manifest synced:', result['commit']['sha'])
+          legacy_raw = f'https://raw.githubusercontent.com/{repository}/main/update/version.json'
+          for attempt in range(6):
+              if request(legacy_raw) == manifest and request(canonical) == manifest:
+                  print('Both public update endpoints match:', manifest['versionName'], manifest['apkUrl'])
+                  break
+              if attempt == 5:
+                  raise RuntimeError('The public update endpoints have not converged yet')
+              time.sleep(5)
           PY
